@@ -1,0 +1,52 @@
+name: Build scx ARM64 (Android Static)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scx_ref:
+        description: "Tag/branch sched-ext/scx (mis. main atau tag rilis)"
+        required: false
+        default: "main"
+      scheduler:
+        description: "Package yang mau di-build"
+        required: false
+        default: "scx_bpfland"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential clang llvm lld pkg-config git curl ca-certificates \
+            musl-tools libelf-dev zlib1g-dev libzstd-dev libbpf-dev \
+            libseccomp-dev libprotobuf-dev protobuf-compiler
+
+      - name: Setup Rust stable + musl target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+
+      - name: Clone sched-ext/scx
+        run: |
+          git clone --depth 1 --branch "${{ github.event.inputs.scx_ref }}" \
+            https://github.com/sched-ext/scx.git scx
+
+      - name: Build static ARM64 binary
+        working-directory: scx
+        env:
+          RUSTFLAGS: "-C target-feature=+crt-static"
+          BPF_CLANG: "clang"
+        run: |
+          cargo build --release --target aarch64-unknown-linux-musl \
+            -p "${{ github.event.inputs.scheduler }}"
+          ls -lh "target/aarch64-unknown-linux-musl/release/${{ github.event.inputs.scheduler }}"
+          file "target/aarch64-unknown-linux-musl/release/${{ github.event.inputs.scheduler }}"
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.inputs.scheduler }}-arm64-static
+          path: scx/target/aarch64-unknown-linux-musl/release/${{ github.event.inputs.scheduler }}
