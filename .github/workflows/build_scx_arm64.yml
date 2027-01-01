@@ -24,10 +24,12 @@ jobs:
                 zstd-dev zstd-static \
                 rust cargo
 
+              TARGET="$(rustc -vV | sed -n "s/host: //p")"
+              export PKG_CONFIG_ALL_STATIC=1
               export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-no-pie"
-              cargo build --release -p scx_bpfland
+              cargo build --release --target "$TARGET" -p scx_bpfland
 
-              cp target/release/scx_bpfland /work/scx_bpfland
+              cp "target/$TARGET/release/scx_bpfland" /work/scx_bpfland
               strip /work/scx_bpfland || true
             '
 
