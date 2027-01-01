@@ -18,12 +18,13 @@ jobs:
             -w /work/scx \
             alpine:edge sh -euxc '
               apk add --no-cache \
-                build-base clang llvm lld pkgconf linux-headers \
+                build-base clang clang-dev clang-libclang llvm lld pkgconf linux-headers \
                 elfutils-dev libelf-static \
                 zlib-dev zlib-static \
                 zstd-dev zstd-static \
                 rust cargo
 
+              export LIBCLANG_PATH="$(dirname "$(find /usr/lib -name "libclang.so" | head -n 1)")"
               TARGET="$(rustc -vV | sed -n "s/host: //p")"
               export PKG_CONFIG_ALL_STATIC=1
               export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-no-pie"
