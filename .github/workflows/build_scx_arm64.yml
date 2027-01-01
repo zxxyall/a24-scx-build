@@ -16,7 +16,7 @@ jobs:
           docker run --rm \
             -v "${{ github.workspace }}:/work" \
             -w /work/scx \
-            alpine:edge sh -euxc '
+            alpine:3.24 sh -euxc '
               apk add --no-cache \
                 build-base clang clang-dev clang-libclang llvm lld pkgconf linux-headers \
                 elfutils-dev libelf-static \
