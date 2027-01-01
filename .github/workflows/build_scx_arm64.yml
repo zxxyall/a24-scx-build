@@ -11,6 +11,25 @@ jobs:
       - name: Clone sched-ext/scx
         run: git clone --depth 1 https://github.com/sched-ext/scx.git
 
+      - name: Create static linker wrapper
+        run: |
+          cat > "${{ github.workspace }}/static-cc" <<'EOF'
+          #!/bin/sh
+          i=0
+          n=$#
+          while [ "$i" -lt "$n" ]; do
+            a="$1"; shift
+            case "$a" in
+              -Wl,-Bdynamic|-pie|-static-pie|-no-pie) ;;
+              *) set -- "$@" "$a" ;;
+            esac
+            i=$((i + 1))
+          done
+          exec gcc -static "$@"
+          EOF
+          chmod +x "${{ github.workspace }}/static-cc"
+          head -n 20 "${{ github.workspace }}/static-cc"
+
       - name: Build static scx_bpfland in Alpine ARM64
         run: |
           docker run --rm \
@@ -24,26 +43,10 @@ jobs:
                 zstd-dev zstd-static \
                 rust cargo
 
-              cat <<'\''EOF'\'' > /usr/local/bin/static-cc
-              #!/bin/sh
-              i=0
-              n=$#
-              while [ "$i" -lt "$n" ]; do
-                a="$1"; shift
-                case "$a" in
-                  -Wl,-Bdynamic|-pie|-static-pie|-no-pie) ;;
-                  *) set -- "$@" "$a" ;;
-                esac
-                i=$((i + 1))
-              done
-              exec gcc -static "$@"
-              EOF
-              chmod +x /usr/local/bin/static-cc
-
               export LIBCLANG_PATH="$(dirname "$(find /usr/lib -name "libclang.so" | head -n 1)")"
               TARGET="$(rustc -vV | sed -n "s/host: //p")"
               export PKG_CONFIG_ALL_STATIC=1
-              export CARGO_TARGET_AARCH64_ALPINE_LINUX_MUSL_LINKER=/usr/local/bin/static-cc
+              export CARGO_TARGET_AARCH64_ALPINE_LINUX_MUSL_LINKER=/work/static-cc
               export RUSTFLAGS="-C target-feature=+crt-static -C relocation-model=static -C link-arg=-l:libzstd.a -C link-arg=-l:libz.a"
               cargo build --release --target "$TARGET" -p scx_bpfland
 
