@@ -24,10 +24,27 @@ jobs:
                 zstd-dev zstd-static \
                 rust cargo
 
+              cat <<'\''EOF'\'' > /usr/local/bin/static-cc
+              #!/bin/sh
+              i=0
+              n=$#
+              while [ "$i" -lt "$n" ]; do
+                a="$1"; shift
+                case "$a" in
+                  -Wl,-Bdynamic|-pie|-static-pie|-no-pie) ;;
+                  *) set -- "$@" "$a" ;;
+                esac
+                i=$((i + 1))
+              done
+              exec gcc -static "$@"
+              EOF
+              chmod +x /usr/local/bin/static-cc
+
               export LIBCLANG_PATH="$(dirname "$(find /usr/lib -name "libclang.so" | head -n 1)")"
               TARGET="$(rustc -vV | sed -n "s/host: //p")"
               export PKG_CONFIG_ALL_STATIC=1
-              export RUSTFLAGS="-C target-feature=+crt-static -C relocation-model=static -C link-arg=-static -C link-arg=-l:libzstd.a -C link-arg=-l:libz.a"
+              export CARGO_TARGET_AARCH64_ALPINE_LINUX_MUSL_LINKER=/usr/local/bin/static-cc
+              export RUSTFLAGS="-C target-feature=+crt-static -C relocation-model=static -C link-arg=-l:libzstd.a -C link-arg=-l:libz.a"
               cargo build --release --target "$TARGET" -p scx_bpfland
 
               cp "target/$TARGET/release/scx_bpfland" /work/scx_bpfland
@@ -36,11 +53,20 @@ jobs:
 
       - name: Verify pure static ARM64 binary
         run: |
-          file "${{ github.workspace }}/scx_bpfland"
-          readelf -h "${{ github.workspace }}/scx_bpfland" | grep -E "Class|Machine|Type"
-          ls -lh "${{ github.workspace }}/scx_bpfland"
-          ! readelf -l "${{ github.workspace }}/scx_bpfland" | grep -q INTERP
-          ! readelf -d "${{ github.workspace }}/scx_bpfland" | grep -q NEEDED
+          BIN="${{ github.workspace }}/scx_bpfland"
+          file "$BIN"
+          readelf -h "$BIN" | grep -E "Class|Machine|Type"
+          ls -lh "$BIN"
+          if readelf -l "$BIN" | grep -q INTERP; then
+            echo "FAIL: masih ada INTERP"
+            readelf -l "$BIN" | grep -i interp
+            exit 1
+          fi
+          if readelf -d "$BIN" 2>/dev/null | grep -q NEEDED; then
+            echo "FAIL: masih ada NEEDED"
+            readelf -d "$BIN" | grep -i needed
+            exit 1
+          fi
           echo "OK: pure static ARM64 ELF"
 
       - name: Upload binary artifact
