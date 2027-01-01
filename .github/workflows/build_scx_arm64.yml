@@ -27,7 +27,7 @@ jobs:
               export LIBCLANG_PATH="$(dirname "$(find /usr/lib -name "libclang.so" | head -n 1)")"
               TARGET="$(rustc -vV | sed -n "s/host: //p")"
               export PKG_CONFIG_ALL_STATIC=1
-              export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-no-pie"
+              export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-no-pie -C link-arg=-l:libzstd.a -C link-arg=-l:libz.a"
               cargo build --release --target "$TARGET" -p scx_bpfland
 
               cp "target/$TARGET/release/scx_bpfland" /work/scx_bpfland
