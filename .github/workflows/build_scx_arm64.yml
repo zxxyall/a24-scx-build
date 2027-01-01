@@ -27,18 +27,21 @@ jobs:
               export LIBCLANG_PATH="$(dirname "$(find /usr/lib -name "libclang.so" | head -n 1)")"
               TARGET="$(rustc -vV | sed -n "s/host: //p")"
               export PKG_CONFIG_ALL_STATIC=1
-              export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-no-pie -C link-arg=-l:libzstd.a -C link-arg=-l:libz.a"
+              export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-static -C link-arg=-l:libzstd.a -C link-arg=-l:libz.a"
               cargo build --release --target "$TARGET" -p scx_bpfland
 
               cp "target/$TARGET/release/scx_bpfland" /work/scx_bpfland
               strip /work/scx_bpfland || true
             '
 
-      - name: Verify static ARM64 binary
+      - name: Verify pure static ARM64 binary
         run: |
           file "${{ github.workspace }}/scx_bpfland"
           readelf -h "${{ github.workspace }}/scx_bpfland" | grep -E "Class|Machine|Type"
           ls -lh "${{ github.workspace }}/scx_bpfland"
+          ! readelf -l "${{ github.workspace }}/scx_bpfland" | grep -q INTERP
+          ! readelf -d "${{ github.workspace }}/scx_bpfland" | grep -q NEEDED
+          echo "OK: pure static ARM64 ELF"
 
       - name: Upload binary artifact
         uses: actions/upload-artifact@v4
