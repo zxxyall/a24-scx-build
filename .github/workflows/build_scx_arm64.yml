@@ -20,9 +20,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential clang llvm lld pkg-config git curl ca-certificates \
+            build-essential linux-libc-dev clang llvm lld pkg-config git curl ca-certificates \
             musl-tools libelf-dev zlib1g-dev libzstd-dev libbpf-dev \
             libseccomp-dev libprotobuf-dev protobuf-compiler
+          sudo mkdir -p /usr/include/aarch64-linux-musl
+          sudo ln -sfn /usr/include/aarch64-linux-gnu/asm /usr/include/aarch64-linux-musl/asm
+          sudo ln -sfn /usr/include/asm-generic /usr/include/aarch64-linux-musl/asm-generic
+          sudo ln -sfn /usr/include/linux /usr/include/aarch64-linux-musl/linux
 
       - name: Setup Rust stable + musl target
         uses: dtolnay/rust-toolchain@stable
@@ -39,6 +43,9 @@ jobs:
         env:
           RUSTFLAGS: "-C target-feature=+crt-static"
           BPF_CLANG: "clang"
+          CC_aarch64_unknown_linux_musl: "musl-gcc"
+          CFLAGS_aarch64_unknown_linux_musl: "-I/usr/include/aarch64-linux-gnu"
+          LIBBPF_SYS_EXTRA_CFLAGS: "-I/usr/include/aarch64-linux-gnu"
         run: |
           cargo build --release --target aarch64-unknown-linux-musl \
             -p "${{ github.event.inputs.scheduler }}"
