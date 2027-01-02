@@ -15,6 +15,15 @@ jobs:
         run: |
           cat > "${{ github.workspace }}/static-cc" <<'EOF'
           #!/bin/sh
+          # Build scripts / proc-macros need dynamic linking (-lgcc_s / .so)
+          for arg in "$@"; do
+            case "$arg" in
+              -lgcc_s|-shared|*/target/release/build/*|*/target/release/deps/lib*.so)
+                exec gcc "$@"
+                ;;
+            esac
+          done
+          # Final target binary: force pure static musl link
           i=0
           n=$#
           while [ "$i" -lt "$n" ]; do
@@ -28,7 +37,6 @@ jobs:
           exec gcc -static "$@"
           EOF
           chmod +x "${{ github.workspace }}/static-cc"
-          head -n 20 "${{ github.workspace }}/static-cc"
 
       - name: Build static scx_bpfland in Alpine ARM64
         run: |
