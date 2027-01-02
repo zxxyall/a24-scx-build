@@ -23,18 +23,18 @@ jobs:
                 ;;
             esac
           done
-          # Final target binary: force pure static musl link
+          # Final target binary: force pure static-pie musl link (handles PIC .a archives)
           i=0
           n=$#
           while [ "$i" -lt "$n" ]; do
             a="$1"; shift
             case "$a" in
-              -Wl,-Bdynamic|-pie|-static-pie|-no-pie) ;;
+              -Wl,-Bdynamic|-pie|-static|-static-pie|-no-pie) ;;
               *) set -- "$@" "$a" ;;
             esac
             i=$((i + 1))
           done
-          exec gcc -static "$@"
+          exec gcc -static-pie "$@"
           EOF
           chmod +x "${{ github.workspace }}/static-cc"
 
@@ -55,7 +55,7 @@ jobs:
               TARGET="$(rustc -vV | sed -n "s/host: //p")"
               export PKG_CONFIG_ALL_STATIC=1
               export CARGO_TARGET_AARCH64_ALPINE_LINUX_MUSL_LINKER=/work/static-cc
-              export RUSTFLAGS="-C target-feature=+crt-static -C relocation-model=static -C link-arg=-l:libzstd.a -C link-arg=-l:libz.a"
+              export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-l:libzstd.a -C link-arg=-l:libz.a"
               cargo build --release --target "$TARGET" -p scx_bpfland
 
               cp "target/$TARGET/release/scx_bpfland" /work/scx_bpfland
@@ -76,6 +76,10 @@ jobs:
           if readelf -d "$BIN" 2>/dev/null | grep -q NEEDED; then
             echo "FAIL: masih ada NEEDED"
             readelf -d "$BIN" | grep -i needed
+            exit 1
+          fi
+          if readelf --dyn-syms "$BIN" 2>/dev/null | grep -E "GLOBAL.* UND "; then
+            echo "FAIL: masih ada GLOBAL UND symbol"
             exit 1
           fi
           echo "OK: pure static ARM64 ELF"
