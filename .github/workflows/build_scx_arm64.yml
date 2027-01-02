@@ -8,8 +8,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
 
     steps:
-      - name: Clone sched-ext/scx
-        run: git clone --depth 1 https://github.com/sched-ext/scx.git
+      - name: Clone sched-ext/scx (v1.0.19 for kernel 6.12)
+        run: git clone --depth 1 --branch v1.0.19 https://github.com/sched-ext/scx.git
 
       - name: Create static linker wrapper
         run: |
